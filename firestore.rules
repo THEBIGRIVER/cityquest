@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: userId
+    // Fields: uid (string), name (string), email (string), avatar (string), score (number), huntsCompleted (number), role (string)
+    //
+    // Collection: hunts
+    // Document ID: huntId
+    // Fields: title (string), description (string), startTime (string), endTime (string)
+    //
+    // Collection: clues
+    // Document ID: clueId
+    // Fields: huntId (string), clueText (string), location (map), qrCode (string), order (number), image (string)
+    //
+    // Collection: progress
+    // Document ID: progressId
+    // Fields: userId (string), huntId (string), currentClue (number), timeStarted (string), timeFinished (string)
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        (request.auth.token.email == "16arijitdas@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'name', 'email', 'avatar', 'score', 'huntsCompleted', 'role']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.email.size() >= 0 && data.email.size() < 100 &&
+             data.score is number && data.score >= 0 &&
+             data.huntsCompleted is number && data.huntsCompleted >= 0 &&
+             (!('avatar' in data) || (data.avatar is string && data.avatar.size() < 1000)) &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidHunt(data) {
+      return hasOnlyAllowedFields(['title', 'description', 'startTime', 'endTime']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 2000 &&
+             data.startTime is string && data.endTime is string;
+    }
+
+    function isValidClue(data) {
+      return hasOnlyAllowedFields(['huntId', 'clueText', 'location', 'qrCode', 'order', 'image']) &&
+             data.huntId is string && data.huntId.size() > 0 && data.huntId.size() < 100 &&
+             data.clueText is string && data.clueText.size() > 0 && data.clueText.size() < 1000 &&
+             data.location is map && data.location.keys().hasOnly(['latitude', 'longitude']) &&
+             data.location.latitude is number && data.location.longitude is number &&
+             data.qrCode is string && data.qrCode.size() > 0 && data.qrCode.size() < 100 &&
+             data.order is number && data.order >= 0 &&
+             (!('image' in data) || (data.image is string && data.image.size() < 1000));
+    }
+
+    function isValidProgress(data) {
+      return hasOnlyAllowedFields(['userId', 'huntId', 'currentClue', 'timeStarted', 'timeFinished']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() < 100 &&
+             data.huntId is string && data.huntId.size() > 0 && data.huntId.size() < 100 &&
+             data.currentClue is number && data.currentClue >= 0 &&
+             data.timeStarted is string &&
+             (!('timeFinished' in data) || data.timeFinished is string);
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) && request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role && request.resource.data.uid == resource.data.uid) || 
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /hunts/{huntId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidHunt(request.resource.data);
+      allow update: if isAdmin() && isValidHunt(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /clues/{clueId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidClue(request.resource.data);
+      allow update: if isAdmin() && isValidClue(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /progress/{progressId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProgress(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidProgress(request.resource.data) && (
+        (request.resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

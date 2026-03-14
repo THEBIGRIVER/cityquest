@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the treasure hunt platform.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "avatar": { "type": "string" },
+        "score": { "type": "number" },
+        "huntsCompleted": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "name", "email", "score", "huntsCompleted", "role"]
+    },
+    "Hunt": {
+      "title": "Hunt",
+      "description": "A treasure hunt event.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "startTime", "endTime"]
+    },
+    "Clue": {
+      "title": "Clue",
+      "description": "A clue in a treasure hunt.",
+      "type": "object",
+      "properties": {
+        "huntId": { "type": "string" },
+        "clueText": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          },
+          "required": ["latitude", "longitude"]
+        },
+        "qrCode": { "type": "string" },
+        "order": { "type": "number" },
+        "image": { "type": "string" }
+      },
+      "required": ["huntId", "clueText", "location", "qrCode", "order"]
+    },
+    "Progress": {
+      "title": "Progress",
+      "description": "A user's progress in a specific hunt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "huntId": { "type": "string" },
+        "currentClue": { "type": "number" },
+        "timeStarted": { "type": "string", "format": "date-time" },
+        "timeFinished": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "huntId", "currentClue", "timeStarted"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles."
+    },
+    "/hunts/{huntId}": {
+      "schema": { "$ref": "#/entities/Hunt" },
+      "description": "Treasure hunts."
+    },
+    "/clues/{clueId}": {
+      "schema": { "$ref": "#/entities/Clue" },
+      "description": "Clues for treasure hunts."
+    },
+    "/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/Progress" },
+      "description": "User progress records."
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Treasure Hunt Promotion Platform",
+  "description": "A real-world treasure hunt game where users explore their city, follow clues, and find hidden QR codes placed inside local businesses.",
+  "requestFramePermissions": ["geolocation", "camera"]
+}
